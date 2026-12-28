@@ -1,0 +1,27 @@
+#!name=Bing 国际版
+#!desc=阻止 Bing 自动重定向到 cn.bing.com，并把 Bing 流量交给可自定义的代理出口
+#!arguments=BING_PROXY=Proxy
+#!arguments-desc=BING_PROXY=转发 Bing 请求使用的策略组或策略名（需在当前配置中存在，如 Proxy、节点选择 或 DIRECT）
+
+[MITM]
+hostname = %APPEND% bing.com, *.bing.com
+
+[URL Rewrite]
+# header 模式：直接改请求，浏览器无感知，也不再多产生一次 302
+# 先把 cn.bing.com 和 bing.com 裸域在本地改写成 www.bing.com，路径和查询串原样保留
+^https?://cn\.bing\.com(.*) https://www.bing.com$1 header
+^https?://bing\.com(.*) https://www.bing.com$1 header
+
+[Header Rewrite]
+# 让 Bing 的边缘节点认为请求来自海外 IP，避免它按国内出口 IP 做区域重定向
+# 同时覆盖 cn 是为了防止 URL Rewrite 与 Header Rewrite 的处理顺序差异
+^https?://((www|cn)\.)?bing\.com/ header-del X-Forwarded-For
+^https?://((www|cn)\.)?bing\.com/ header-add X-Forwarded-For 8.8.8.8
+
+# 可选：强制英文界面/结果语言。会影响界面语言，需要再取消注释
+# ^https?://((www|cn)\.)?bing\.com/ header-del Accept-Language
+# ^https?://((www|cn)\.)?bing\.com/ header-add Accept-Language en-US,en;q=0.9
+
+[Rule]
+# 用参数 BING_PROXY 指定 Bing 的出口，可在模块设置界面里修改
+DOMAIN-SUFFIX,bing.com,%BING_PROXY%
